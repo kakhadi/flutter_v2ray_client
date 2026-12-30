@@ -47,6 +47,9 @@ public final class V2rayCoreManager {
     private int seconds, minutes, hours;
     private long totalDownload, totalUpload, uploadSpeed, downloadSpeed;
     private String SERVICE_DURATION = "00:00:00";
+    // 🔽 فیلدهای جدید برای به‌روزرسانی نوتیفیکیشن
+    private NotificationCompat.Builder notificationBuilder;
+    private V2rayConfig currentV2rayConfig;
 
     public static V2rayCoreManager getInstance() {
         if (INSTANCE == null) {
@@ -82,6 +85,8 @@ public final class V2rayCoreManager {
                     uploadSpeed = delta[1];
                     totalDownload = totalDownload + downloadSpeed;
                     totalUpload = totalUpload + uploadSpeed;
+                    // 🔽 به‌روزرسانی نوتیفیکیشن با سرعت جدید
+                    updateNotificationWithSpeed();
                 }
                 SERVICE_DURATION = Utilities.convertIntToTwoDigit(hours) + ":" + Utilities.convertIntToTwoDigit(minutes)
                         + ":" + Utilities.convertIntToTwoDigit(seconds);
@@ -311,6 +316,8 @@ public final class V2rayCoreManager {
         hours = 0;
         uploadSpeed = 0;
         downloadSpeed = 0;
+        notificationBuilder = null;
+        currentV2rayConfig = null;
         if (v2rayServicesListener != null) {
             Context context = v2rayServicesListener.getService().getApplicationContext();
             String packageName = context.getPackageName();
@@ -408,8 +415,9 @@ public final class V2rayCoreManager {
                 context, 0, stopIntent, flags);
 
         try {
-            // Build the notification
-            NotificationCompat.Builder notificationBuilder = new NotificationCompat.Builder(context,
+             // Build the notification
+            // 🔽 final را برداشتم تا builder قابل نگه‌داری شود
+            notificationBuilder = new NotificationCompat.Builder(context,
                     notificationChannelID)
                     .setSmallIcon(v2rayConfig.APPLICATION_ICON)
                     .setContentTitle(v2rayConfig.REMARK)
@@ -420,6 +428,9 @@ public final class V2rayCoreManager {
                     .setContentIntent(notificationContentPendingIntent)
                     .setSilent(true)
                     .setOngoing(true);
+
+            // 🔽 ذخیرهٔ config برای به‌روزرسانی‌های بعدی
+            currentV2rayConfig = v2rayConfig;
 
             context.startForeground(NOTIFICATION_ID, notificationBuilder.build());
         } catch (Exception e) {
@@ -434,6 +445,42 @@ public final class V2rayCoreManager {
         }
         return false;
     }
+
+
+    /// نوتیفیکیشن را با سرعت فعلی به‌روز می‌کند
+private void updateNotificationWithSpeed() {
+    if (notificationBuilder == null) return;
+    if (v2rayServicesListener == null) return;
+    if (v2rayServicesListener.getService() == null) return;
+
+    try {
+        // فرمت سرعت به شکل «⬇ 1.2 MB/s   ⬆ 45 KB/s»
+        String bodyText = "⬇ " + formatSpeed(downloadSpeed)
+                + "   ⬆ " + formatSpeed(uploadSpeed);
+
+        notificationBuilder.setContentText(bodyText);
+
+        NotificationManager notificationManager = (NotificationManager)
+                v2rayServicesListener.getService().getSystemService(Context.NOTIFICATION_SERVICE);
+        if (notificationManager != null) {
+            notificationManager.notify(NOTIFICATION_ID, notificationBuilder.build());
+        }
+    } catch (Exception e) {
+        Log.w("V2rayCoreManager", "Failed to update notification with speed", e);
+    }
+}
+
+/// فرمت‌دهی سرعت (بایت بر ثانیه) به رشتهٔ خوانا
+private String formatSpeed(long bytesPerSecond) {
+    if (bytesPerSecond < 1024) {
+        return bytesPerSecond + " B/s";
+    }
+    if (bytesPerSecond < 1024 * 1024) {
+        return String.format(java.util.Locale.US, "%.1f KB/s", bytesPerSecond / 1024.0);
+    }
+    return String.format(java.util.Locale.US, "%.2f MB/s", bytesPerSecond / (1024.0 * 1024.0));
+}
+
 
     public Long getConnectedV2rayServerDelay() {
         try {
