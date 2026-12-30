@@ -238,8 +238,8 @@ public final class V2rayCoreManager {
      *              Pass 0 for proxy-only mode.
      */
     public boolean startCore(final V2rayConfig v2rayConfig, int tunFd) {
-        makeDurationTimer(v2rayServicesListener.getService().getApplicationContext(),
-                v2rayConfig.ENABLE_TRAFFIC_STATICS);
+        makeDurationTimer(v2rayServicesListener.getService().getApplicationContext(),true);
+                //v2rayConfig.ENABLE_TRAFFIC_STATICS);
         V2RAY_STATE = AppConfigs.V2RAY_STATES.V2RAY_CONNECTING;
         if (!isLibV2rayCoreInitialized) {
             Log.e(V2rayCoreManager.class.getSimpleName(),
