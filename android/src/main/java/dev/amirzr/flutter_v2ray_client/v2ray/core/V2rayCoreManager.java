@@ -341,6 +341,10 @@ public final class V2rayCoreManager {
     }
 
     private String createNotificationChannelID(String appName) {
+
+
+
+
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             String channelId = "A_FLUTTER_V2RAY_SERVICE_CH_ID"; // default and constant ID
             try {
@@ -371,8 +375,10 @@ public final class V2rayCoreManager {
     }
 
     private void showNotification(final V2rayConfig v2rayConfig) {
+        Log.d("V2rayCoreManager", "🔵 showNotification called");
         Service context = v2rayServicesListener.getService();
         if (context == null) {
+            Log.d("V2rayCoreManager", "❌ context is null");
             return;
         }
 
@@ -380,10 +386,11 @@ public final class V2rayCoreManager {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             if (ActivityCompat.checkSelfPermission(context,
                     Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+                        Log.d("V2rayCoreManager", "❌ POST_NOTIFICATIONS NOT granted");
                 return;
             }
         }
-
+        Log.d("V2rayCoreManager", "✅ permission OK, building notification");
         Intent launchIntent = context.getPackageManager().getLaunchIntentForPackage(context.getPackageName());
         if (launchIntent != null) {
             launchIntent.setAction("FROM_DISCONNECT_BTN");
@@ -449,6 +456,7 @@ public final class V2rayCoreManager {
 
     /// نوتیفیکیشن را با سرعت فعلی به‌روز می‌کند
 private void updateNotificationWithSpeed() {
+    Log.d("V2rayCoreManager", "📊 updateNotification: down=" + downloadSpeed + " up=" + uploadSpeed);
     if (notificationBuilder == null) return;
     if (v2rayServicesListener == null) return;
     if (v2rayServicesListener.getService() == null) return;
