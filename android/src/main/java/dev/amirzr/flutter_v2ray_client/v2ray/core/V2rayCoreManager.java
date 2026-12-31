@@ -426,7 +426,7 @@ public final class V2rayCoreManager {
             // 🔽 final را برداشتم تا builder قابل نگه‌داری شود
             notificationBuilder = new NotificationCompat.Builder(context,
                     notificationChannelID)
-                    .setSmallIcon(getValidSmallIcon(context, v2rayConfig))
+                   .setSmallIcon(android.R.drawable.ic_dialog_info)
                     .setContentTitle(v2rayConfig.REMARK)
                     .addAction(0, v2rayConfig.NOTIFICATION_DISCONNECT_BUTTON_NAME, notificationContentPendingIntent)
                     .setPriority(NotificationCompat.PRIORITY_LOW)
@@ -465,13 +465,15 @@ private void updateNotificationWithSpeed() {
         Context context = v2rayServicesListener.getService();
         if (context == null) return;
 
-        // 🔽 آیکون کوچک را هر بار ست کن — وگرنه notify() رد می‌شود
-        notificationBuilder.setSmallIcon(
-                getValidSmallIcon(context, currentV2rayConfig));
+        // 🔽 همیشه icon معتبر داخلی سیستم — هرگز نامعتبر نیست
+        notificationBuilder.setSmallIcon(android.R.drawable.ic_dialog_info);
 
         String bodyText = "⬇ " + formatSpeed(downloadSpeed)
                 + "   ⬆ " + formatSpeed(uploadSpeed);
         notificationBuilder.setContentText(bodyText);
+
+        Log.d("V2rayCoreManager",
+            "updateNotification: down=" + downloadSpeed + " up=" + uploadSpeed);
 
         NotificationManager notificationManager = (NotificationManager)
                 context.getSystemService(Context.NOTIFICATION_SERVICE);
@@ -479,7 +481,7 @@ private void updateNotificationWithSpeed() {
             notificationManager.notify(NOTIFICATION_ID, notificationBuilder.build());
         }
     } catch (Exception e) {
-      Log.w("V2rayCoreManager", "Failed to update notification with speed", e);
+        Log.w("V2rayCoreManager", "Failed to update notification with speed", e);
     }
 }
 
