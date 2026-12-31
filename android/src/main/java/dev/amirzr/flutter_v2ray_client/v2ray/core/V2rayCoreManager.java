@@ -426,7 +426,7 @@ public final class V2rayCoreManager {
             // 🔽 final را برداشتم تا builder قابل نگه‌داری شود
             notificationBuilder = new NotificationCompat.Builder(context,
                     notificationChannelID)
-                    .setSmallIcon(v2rayConfig.APPLICATION_ICON)
+                    .setSmallIcon(getValidSmallIcon(context, v2rayConfig))
                     .setContentTitle(v2rayConfig.REMARK)
                     .addAction(0, v2rayConfig.NOTIFICATION_DISCONNECT_BUTTON_NAME, notificationContentPendingIntent)
                     .setPriority(NotificationCompat.PRIORITY_LOW)
@@ -462,19 +462,24 @@ private void updateNotificationWithSpeed() {
     if (v2rayServicesListener.getService() == null) return;
 
     try {
-        // فرمت سرعت به شکل «⬇ 1.2 MB/s   ⬆ 45 KB/s»
+        Context context = v2rayServicesListener.getService();
+        if (context == null) return;
+
+        // 🔽 آیکون کوچک را هر بار ست کن — وگرنه notify() رد می‌شود
+        notificationBuilder.setSmallIcon(
+                getValidSmallIcon(context, currentV2rayConfig));
+
         String bodyText = "⬇ " + formatSpeed(downloadSpeed)
                 + "   ⬆ " + formatSpeed(uploadSpeed);
-
         notificationBuilder.setContentText(bodyText);
 
         NotificationManager notificationManager = (NotificationManager)
-                v2rayServicesListener.getService().getSystemService(Context.NOTIFICATION_SERVICE);
+                context.getSystemService(Context.NOTIFICATION_SERVICE);
         if (notificationManager != null) {
             notificationManager.notify(NOTIFICATION_ID, notificationBuilder.build());
         }
     } catch (Exception e) {
-        Log.w("V2rayCoreManager", "Failed to update notification with speed", e);
+      Log.w("V2rayCoreManager", "Failed to update notification with speed", e);
     }
 }
 
@@ -487,6 +492,22 @@ private String formatSpeed(long bytesPerSecond) {
         return String.format(java.util.Locale.US, "%.1f KB/s", bytesPerSecond / 1024.0);
     }
     return String.format(java.util.Locale.US, "%.2f MB/s", bytesPerSecond / (1024.0 * 1024.0));
+}
+
+/// آیکون کوچک معتبر برمی‌گرداند — اگر آیکون کانفیگ نامعتبر بود،
+/// از آیکون اپ یا یک آیکون داخلی سیستم استفاده می‌کند
+private int getValidSmallIcon(final Context context, final V2rayConfig config) {
+    // ۱. آیکون تعیین‌شده در کانفیگ
+    if (config != null && config.APPLICATION_ICON != 0) {
+        return config.APPLICATION_ICON;
+    }
+    // ۲. آیکون لانچر اپ
+    try {
+        int appIcon = context.getApplicationInfo().icon;
+        if (appIcon != 0) return appIcon;
+    } catch (Exception ignored) {}
+    // ۳. آیکون داخلی سیستم
+    return android.R.drawable.ic_dialog_info;
 }
 
 
