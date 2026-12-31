@@ -426,7 +426,7 @@ public final class V2rayCoreManager {
             // 🔽 final را برداشتم تا builder قابل نگه‌داری شود
             notificationBuilder = new NotificationCompat.Builder(context,
                     notificationChannelID)
-                   .setSmallIcon(android.R.drawable.ic_dialog_info)
+                    .setSmallIcon(android.R.drawable.ic_dialog_info)
                     .setContentTitle(v2rayConfig.REMARK)
                     .addAction(0, v2rayConfig.NOTIFICATION_DISCONNECT_BUTTON_NAME, notificationContentPendingIntent)
                     .setPriority(NotificationCompat.PRIORITY_LOW)
@@ -436,6 +436,7 @@ public final class V2rayCoreManager {
                     .setSilent(true)
                     .setOngoing(true);
 
+            
             // 🔽 ذخیرهٔ config برای به‌روزرسانی‌های بعدی
             currentV2rayConfig = v2rayConfig;
 
@@ -455,35 +456,95 @@ public final class V2rayCoreManager {
 
 
     /// نوتیفیکیشن را با سرعت فعلی به‌روز می‌کند
+// private void updateNotificationWithSpeed() {
+//     Log.d("V2rayCoreManager", "📊 updateNotification: down=" + downloadSpeed + " up=" + uploadSpeed);
+//     if (notificationBuilder == null) return;
+//     if (v2rayServicesListener == null) return;
+//     if (v2rayServicesListener.getService() == null) return;
+
+//     try {
+//         // فرمت سرعت به شکل «⬇ 1.2 MB/s   ⬆ 45 KB/s»
+//         String bodyText = "⬇ " + formatSpeed(downloadSpeed)
+//                 + "   ⬆ " + formatSpeed(uploadSpeed);
+
+//         notificationBuilder.setContentText(bodyText);
+
+//         NotificationManager notificationManager = (NotificationManager)
+//                 v2rayServicesListener.getService().getSystemService(Context.NOTIFICATION_SERVICE);
+//         if (notificationManager != null) {
+//             notificationManager.notify(NOTIFICATION_ID, notificationBuilder.build());
+//         }
+//     } catch (Exception e) {
+//         Log.w("V2rayCoreManager", "Failed to update notification with speed", e);
+//     }
+// }
+/// نوتیفیکیشن را با سرعت فعلی به‌روز می‌کند — هر بار از صفر می‌سازد
 private void updateNotificationWithSpeed() {
-    Log.d("V2rayCoreManager", "📊 updateNotification: down=" + downloadSpeed + " up=" + uploadSpeed);
-    if (notificationBuilder == null) return;
-    if (v2rayServicesListener == null) return;
-    if (v2rayServicesListener.getService() == null) return;
+    Log.d("V2rayCoreManager", "updateNotificationWithSpeed called: down="
+            + downloadSpeed + " up=" + uploadSpeed);
+
+    if (v2rayServicesListener == null || v2rayServicesListener.getService() == null) {
+        Log.d("V2rayCoreManager", "no service, return");
+        return;
+    }
+    if (currentV2rayConfig == null) {
+        Log.d("V2rayCoreManager", "currentV2rayConfig is null, return");
+        return;
+    }
+
+    Service context = v2rayServicesListener.getService();
 
     try {
-        Context context = v2rayServicesListener.getService();
-        if (context == null) return;
+        // ۱. PendingIntent برای باز کردن اپ
+        Intent launchIntent = context.getPackageManager()
+                .getLaunchIntentForPackage(context.getPackageName());
+        if (launchIntent != null) {
+            launchIntent.setAction("FROM_DISCONNECT_BTN");
+            launchIntent.setFlags(
+                    Intent.FLAG_ACTIVITY_SINGLE_TOP |
+                    Intent.FLAG_ACTIVITY_CLEAR_TOP |
+                    Intent.FLAG_ACTIVITY_NEW_TASK);
+        }
+        final int flags;
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            flags = PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT;
+        } else {
+            flags = PendingIntent.FLAG_UPDATE_CURRENT;
+        }
+        PendingIntent contentIntent = PendingIntent.getActivity(context, 0, launchIntent, flags);
 
-        // 🔽 همیشه icon معتبر داخلی سیستم — هرگز نامعتبر نیست
-        notificationBuilder.setSmallIcon(android.R.drawable.ic_dialog_info);
+        // ۲. Channel ID
+        String channelId = createNotificationChannelID(currentV2rayConfig.APPLICATION_NAME);
 
+        // ۳. ساخت نوتیفیکیشن از صفر با icon معتبر داخلی سیستم
         String bodyText = "⬇ " + formatSpeed(downloadSpeed)
                 + "   ⬆ " + formatSpeed(uploadSpeed);
-        notificationBuilder.setContentText(bodyText);
 
-        Log.d("V2rayCoreManager",
-            "updateNotification: down=" + downloadSpeed + " up=" + uploadSpeed);
+        NotificationCompat.Builder nb = new NotificationCompat.Builder(context, channelId)
+                .setSmallIcon(android.R.drawable.ic_dialog_info)   // ← icon داخلی سیستم
+                .setContentTitle(currentV2rayConfig.REMARK)
+                .setContentText(bodyText)
+                .addAction(0,
+                        currentV2rayConfig.NOTIFICATION_DISCONNECT_BUTTON_NAME,
+                        contentIntent)
+                .setPriority(NotificationCompat.PRIORITY_LOW)
+                .setShowWhen(false)
+                .setOnlyAlertOnce(true)
+                .setContentIntent(contentIntent)
+                .setOngoing(true);
 
-        NotificationManager notificationManager = (NotificationManager)
+        // ۴. notify
+        NotificationManager nm = (NotificationManager)
                 context.getSystemService(Context.NOTIFICATION_SERVICE);
-        if (notificationManager != null) {
-            notificationManager.notify(NOTIFICATION_ID, notificationBuilder.build());
+        if (nm != null) {
+            nm.notify(NOTIFICATION_ID, nb.build());
+            Log.d("V2rayCoreManager", "notify() succeeded with icon");
         }
     } catch (Exception e) {
         Log.w("V2rayCoreManager", "Failed to update notification with speed", e);
     }
 }
+
 
 /// فرمت‌دهی سرعت (بایت بر ثانیه) به رشتهٔ خوانا
 private String formatSpeed(long bytesPerSecond) {
@@ -494,22 +555,6 @@ private String formatSpeed(long bytesPerSecond) {
         return String.format(java.util.Locale.US, "%.1f KB/s", bytesPerSecond / 1024.0);
     }
     return String.format(java.util.Locale.US, "%.2f MB/s", bytesPerSecond / (1024.0 * 1024.0));
-}
-
-/// آیکون کوچک معتبر برمی‌گرداند — اگر آیکون کانفیگ نامعتبر بود،
-/// از آیکون اپ یا یک آیکون داخلی سیستم استفاده می‌کند
-private int getValidSmallIcon(final Context context, final V2rayConfig config) {
-    // ۱. آیکون تعیین‌شده در کانفیگ
-    if (config != null && config.APPLICATION_ICON != 0) {
-        return config.APPLICATION_ICON;
-    }
-    // ۲. آیکون لانچر اپ
-    try {
-        int appIcon = context.getApplicationInfo().icon;
-        if (appIcon != 0) return appIcon;
-    } catch (Exception ignored) {}
-    // ۳. آیکون داخلی سیستم
-    return android.R.drawable.ic_dialog_info;
 }
 
 
